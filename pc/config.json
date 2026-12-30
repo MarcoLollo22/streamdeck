@@ -1,0 +1,92 @@
+{
+  "porta": "auto",
+  "pagina_iniziale": "principale",
+  "dashboard": {
+    "allarme_temp": 85,
+    "luminosita": 100,
+    "torna_dopo": 0,
+    "salvaschermo": 5,
+    "scorrimento": true,
+    "rapidi": [
+      {"nome": "Play", "icona": "play", "colore": "#2E6F6B", "tasti": "play"},
+      {"nome": "Microfono", "icona": "mic", "colore": "#6B4FA0", "tasti": "f13"}
+    ]
+  },
+  "studio": {"minuti": 25, "pausa": 5, "pausa_lunga": 15},
+  "stampante": {"mostra": false, "ip": "", "codice": "", "seriale": ""},
+  "meteo": {"citta": ""},
+  "giochi": [],
+  "profili": {"gioco": "gioco", "obs64.exe": "obs", "Code.exe": "codice"},
+  "pagine": {
+    "principale": [
+      {"nome": "Steam", "icona": "game", "colore": "#1B4F8A", "apri": "steam://open/main"},
+      {"nome": "Discord", "icona": "chat", "colore": "#5865F2", "apri": "discord://"},
+      {"nome": "Spotify", "icona": "music", "colore": "#1DB954", "apri": "spotify:"},
+      {"nome": "YouTube", "icona": "web", "colore": "#C4302B", "apri": "https://www.youtube.com"},
+      {"nome": "Indietro", "icona": "prev", "colore": "#3A3F4B", "tasti": "traccia_prec"},
+      {"nome": "Play", "icona": "play", "colore": "#3A3F4B", "tasti": "play"},
+      {"nome": "Avanti", "icona": "next", "colore": "#3A3F4B", "tasti": "traccia_succ"},
+      {"nome": "Microfono", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
+      {"nome": "Volume -", "icona": "voldown", "colore": "#2E6F6B", "tasti": "volume_giu"},
+      {"nome": "Volume +", "icona": "volup", "colore": "#2E6F6B", "tasti": "volume_su"},
+      {"nome": "Muto", "icona": "mute", "colore": "#2E6F6B", "tasti": "muto"},
+      {"nome": "Altro", "icona": "folder", "colore": "#6B4FA0", "pagina": "altro"}
+    ],
+    "altro": [
+      {"nome": "Cattura", "icona": "camera", "colore": "#B5476B", "tasti": "win+shift+s"},
+      {"nome": "Attività", "icona": "chart", "colore": "#3A3F4B", "tasti": "ctrl+shift+esc"},
+      {"nome": "Download", "icona": "folder", "colore": "#3A3F4B", "apri": "%USERPROFILE%\\Downloads"},
+      {"nome": "Blocca PC", "icona": "lock", "colore": "#3A3F4B", "comando": "rundll32.exe user32.dll,LockWorkStation"},
+      {"nome": "OBS Rec", "icona": "rec", "colore": "#C4302B", "tasti": "f14"},
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {"nome": "Torna", "icona": "back", "colore": "#6B4FA0", "pagina": "principale"}
+    ],
+    "gioco": [
+      {"nome": "Microfono", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
+      {"nome": "Discord", "icona": "chat", "colore": "#5865F2", "apri": "discord://"},
+      {"nome": "Cattura", "icona": "camera", "colore": "#B5476B", "tasti": "win+shift+s"},
+      {"nome": "OBS Rec", "icona": "rec", "colore": "#C4302B", "tasti": "f14"},
+      {"nome": "Indietro", "icona": "prev", "colore": "#3A3F4B", "tasti": "traccia_prec"},
+      {"nome": "Play", "icona": "play", "colore": "#3A3F4B", "tasti": "play"},
+      {"nome": "Avanti", "icona": "next", "colore": "#3A3F4B", "tasti": "traccia_succ"},
+      {"nome": "Muto", "icona": "mute", "colore": "#2E6F6B", "tasti": "muto"},
+      {"nome": "Volume -", "icona": "voldown", "colore": "#2E6F6B", "tasti": "volume_giu"},
+      {"nome": "Volume +", "icona": "volup", "colore": "#2E6F6B", "tasti": "volume_su"},
+      {"nome": "Attività", "icona": "chart", "colore": "#3A3F4B", "tasti": "ctrl+shift+esc"},
+      {"nome": "Tutti", "icona": "folder", "colore": "#6B4FA0", "pagina": "principale"}
+    ],
+    "obs": [
+      {"nome": "Registra", "icona": "rec", "colore": "#C4302B", "tasti": "f14"},
+      {"nome": "Diretta", "icona": "web", "colore": "#C4302B", "tasti": "f15"},
+      {"nome": "Scena 1", "icona": "screen", "colore": "#1B4F8A", "tasti": "f16"},
+      {"nome": "Scena 2", "icona": "screen", "colore": "#1B4F8A", "tasti": "f17"},
+      {"nome": "Microfono", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
+      {"nome": "Webcam", "icona": "camera", "colore": "#B5476B", "tasti": "f18"},
+      {"nome": "Audio PC", "icona": "mute", "colore": "#2E6F6B", "tasti": "f19"},
+      {"nome": "Scena 3", "icona": "screen", "colore": "#1B4F8A", "tasti": "f20"},
+      {"nome": "Indietro", "icona": "prev", "colore": "#3A3F4B", "tasti": "traccia_prec"},
+      {"nome": "Play", "icona": "play", "colore": "#3A3F4B", "tasti": "play"},
+      {"nome": "Avanti", "icona": "next", "colore": "#3A3F4B", "tasti": "traccia_succ"},
+      {"nome": "Tutti", "icona": "folder", "colore": "#6B4FA0", "pagina": "principale"}
+    ],
+    "codice": [
+      {"nome": "Avvia", "icona": "start", "colore": "#1DB954", "tasti": "f5"},
+      {"nome": "Ferma", "icona": "pause", "colore": "#C4302B", "tasti": "shift+f5"},
+      {"nome": "Salva", "icona": "save", "colore": "#1B4F8A", "tasti": "ctrl+s"},
+      {"nome": "Annulla", "icona": "reset", "colore": "#3A3F4B", "tasti": "ctrl+z"},
+      {"nome": "Formatta", "icona": "code", "colore": "#6B4FA0", "tasti": "shift+alt+f"},
+      {"nome": "Cerca", "icona": "web", "colore": "#3A3F4B", "tasti": "ctrl+shift+f"},
+      {"nome": "File", "icona": "folder", "colore": "#3A3F4B", "tasti": "ctrl+p"},
+      {"nome": "Comandi", "icona": "chart", "colore": "#3A3F4B", "tasti": "ctrl+shift+p"},
+      {"nome": "Indietro", "icona": "prev", "colore": "#3A3F4B", "tasti": "traccia_prec"},
+      {"nome": "Play", "icona": "play", "colore": "#3A3F4B", "tasti": "play"},
+      {"nome": "Avanti", "icona": "next", "colore": "#3A3F4B", "tasti": "traccia_succ"},
+      {"nome": "Tutti", "icona": "folder", "colore": "#6B4FA0", "pagina": "principale"}
+    ]
+  }
+}

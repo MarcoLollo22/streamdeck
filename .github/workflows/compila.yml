@@ -1,0 +1,44 @@
+name: Compila StreamDeck.exe
+on:
+  push:
+    branches: [main]
+    paths: ["pc/**", ".github/workflows/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compila:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Librerie
+        run: pip install pyinstaller pyserial psutil paho-mqtt pystray pillow winrt-runtime winrt-Windows.Media.Control winrt-Windows.Foundation winrt-Windows.Foundation.Collections winrt-Windows.Storage.Streams
+      - name: Funzioni di Windows
+        working-directory: pc
+        run: python prova_windows.py
+      - name: Compila
+        run: |
+          python -c "import sys; sys.path.insert(0, 'pc'); import app; app.immagine().save('icona.ico')"
+          pyinstaller --noconfirm --onefile --noconsole --name StreamDeck --icon icona.ico --paths pc --collect-all winrt --hidden-import pystray._win32 --add-data "pc/config.json;." pc/app.py
+      - name: Prova il file compilato
+        run: |
+          $p = Start-Process dist/StreamDeck.exe --prova -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "non risponde" }
+          if (-not (Test-Path prova.txt)) { throw "il programma compilato non parte" }
+      - name: Installazione dei sensori (informativa)
+        continue-on-error: true
+        timeout-minutes: 8
+        working-directory: pc
+        run: |
+          foreach ($i in "namazso.PawnIO", "LibreHardwareMonitor.LibreHardwareMonitor", "Guru3D.RTSS", "Discord.Discord", "Spotify.Spotify", "OBSProject.OBSStudio") { winget show --exact --id $i --accept-source-agreements | Select-Object -First 2 }
+          python -c "import guida, time, urllib.request; print('esito', guida.temperature()); time.sleep(15); print(urllib.request.urlopen('http://127.0.0.1:8085/data.json').read()[:300])"
+      - name: Pubblica
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.${{ github.run_number }}" dist/StreamDeck.exe --target ${{ github.sha }} --title "Stream deck 1.${{ github.run_number }}" --notes "Scarica StreamDeck.exe e aprilo."

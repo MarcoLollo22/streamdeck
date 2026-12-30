@@ -1,0 +1,317 @@
+"""Musica, gioco e programma in primo piano, stampante e meteo.
+
+Ogni fonte gira per conto suo e, se le manca qualcosa, resta vuota senza
+fermare il resto. Su sistemi diversi da Windows musica e gioco sono vuoti.
+"""
+import asyncio
+import json
+import os
+import ssl
+import struct
+import threading
+import time
+import urllib.parse
+import urllib.request
+from collections import deque
+from datetime import datetime, timedelta, timezone
+
+WIN = os.name == "nt"
+
+
+class Fonte(threading.Thread):
+    pausa = 1
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.errore = None
+
+    def run(self):
+        while True:
+            try:
+                self.leggi()
+                self.errore = None
+            except Exception as e:
+                if str(e) != self.errore:
+                    self.errore = str(e)
+                    print(f"{type(self).__name__}: {e}")
+                time.sleep(5)
+            time.sleep(self.pausa)
+
+
+# ---------- musica: quella che Windows mostra nel riquadro del volume ----------
+class Musica(Fonte):
+    def __init__(self):
+        super().__init__()
+        self.stato, self.pos, self.durata, self.titolo, self.artista = 0, 0, 0, "", ""
+
+    def run(self):
+        try:
+            from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
+        except ImportError:
+            if WIN:
+                print("Musica: componente winrt non installato, la schermata resta vuota (vedi LEGGIMI.md)")
+            return
+        asyncio.run(self.segui(M))
+
+    async def segui(self, M):
+        manager = None
+        while True:
+            try:
+                manager = manager or await M.request_async()
+                await self.leggi(manager.get_current_session())
+            except Exception as e:
+                print(f"Musica: {e}")
+                manager, self.stato = None, 0
+                await asyncio.sleep(10)
+            await asyncio.sleep(1)
+
+    async def leggi(self, s):
+        if s is None:
+            self.stato = 0
+            return
+        p = await s.try_get_media_properties_async()
+        t = s.get_timeline_properties()
+        suona = int(s.get_playback_info().playback_status) == 4
+        pos = t.position.total_seconds()
+        if suona and t.last_updated_time.year > 2000:
+            pos += (datetime.now(timezone.utc) - t.last_updated_time).total_seconds()
+        durata = t.end_time.total_seconds()
+        self.titolo, self.artista = (p.title, p.artist) if p else ("", "")
+        self.pos = int(max(0, min(pos, durata) if durata else pos))
+        self.durata = int(durata)
+        self.stato = 0 if not self.titolo else 2 if suona else 1
+
+
+# ---------- programma in primo piano, gioco, FPS ----------
+CARTELLE = ("\\steamapps\\common\\", "\\epic games\\", "\\riot games\\", "\\xboxgames\\", "\\gog galaxy\\games\\",
+            "\\gog games\\", "\\ea games\\", "\\ubisoft game launcher\\games\\")
+ESCLUSI = ("launcher", "riotclient", "crash", "wallpaper32", "wallpaper64", "unins", "setup", "steamvr", "obs64")
+
+
+def e_gioco(percorso, extra=()):
+    p = percorso.lower().replace("/", "\\")
+    nome = p.rsplit("\\", 1)[-1]
+    if nome in {x.lower() for x in extra}:
+        return True
+    return any(c in p for c in CARTELLE) and not any(x in nome for x in ESCLUSI)
+
+
+def fps_da_rtss(mem, pid, adesso):
+    """Legge la memoria condivisa di RivaTuner Statistics Server (la usa anche MSI Afterburner)."""
+    firma, versione, passo, inizio, quanti = struct.unpack_from("<5I", mem, 0)
+    if firma != 0x52545353 or versione < 0x20000:
+        return None
+    for i in range(quanti):
+        b = inizio + i * passo
+        if b + 284 > len(mem):
+            break
+        if struct.unpack_from("<I", mem, b)[0] != pid:
+            continue
+        t0, t1, fotogrammi = struct.unpack_from("<3I", mem, b + 268)
+        if t1 > t0 and (adesso - t1) & 0xFFFFFFFF < 2500:
+            return round(fotogrammi * 1000 / (t1 - t0))
+    return None
+
+
+class PrimoPiano(Fonte):
+    def __init__(self, giochi):
+        super().__init__()
+        self.giochi = giochi
+        self.programma, self.gioco, self.pid, self.inattivo = "", "", 0, 0.0
+        self.fps, self.storia, self.inizio = -1, deque(maxlen=60), 0.0
+        self.fuori = 0
+
+    def run(self):
+        if WIN:
+            super().run()
+
+    def leggi(self):
+        import ctypes
+        from ctypes import wintypes
+        import psutil
+        u, k = ctypes.windll.user32, ctypes.windll.kernel32
+        k.GetTickCount.restype = wintypes.DWORD
+        self.misura_inattivo()
+
+        u.GetForegroundWindow.restype = wintypes.HWND
+        w = u.GetForegroundWindow()
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(wintypes.HWND(w), ctypes.byref(pid))
+        try:
+            percorso = psutil.Process(pid.value).exe()
+        except (psutil.Error, OSError, ValueError):
+            percorso = ""
+        if percorso:
+            self.programma = os.path.basename(percorso)
+        if percorso and e_gioco(percorso, self.giochi):
+            if pid.value != self.pid:
+                titolo = ctypes.create_unicode_buffer(200)
+                u.GetWindowTextW(wintypes.HWND(w), titolo, 200)
+                self.pid, self.inizio = pid.value, time.time()
+                self.storia.clear()
+                self.gioco = titolo.value or os.path.splitext(self.programma)[0]
+        elif self.pid and not psutil.pid_exists(self.pid):
+            self.pid, self.gioco, self.fps = 0, "", -1
+        if self.pid:
+            f = self.leggi_fps(ctypes, wintypes, k)
+            self.fps = -1 if f is None else f
+            if f is not None:
+                self.storia.append(f)
+
+    def misura_inattivo(self):
+        """Secondi passati dall'ultimo uso di mouse o tastiera."""
+        if WIN:
+            import ctypes
+            ult = (ctypes.c_uint32 * 2)(8, 0)
+            ctypes.windll.user32.GetLastInputInfo(ctypes.byref(ult))
+            self.inattivo = ((ctypes.windll.kernel32.GetTickCount() - ult[1]) & 0xFFFFFFFF) / 1000
+        return self.inattivo
+
+    def leggi_fps(self, ctypes, wintypes, k):
+        k.OpenFileMappingW.restype = wintypes.HANDLE
+        k.MapViewOfFile.restype = ctypes.c_void_p
+        k.MapViewOfFile.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_size_t]
+        k.UnmapViewOfFile.argtypes = [ctypes.c_void_p]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        h = k.OpenFileMappingW(4, False, "RTSSSharedMemoryV2")
+        if not h:
+            return None
+        v = k.MapViewOfFile(h, 4, 0, 0, 0)
+        try:
+            if not v:
+                return None
+            _, _, passo, inizio, quanti = struct.unpack("<5I", ctypes.string_at(v, 20))
+            totale = inizio + passo * min(quanti, 256)
+            if totale > 32_000_000:
+                return None
+            return fps_da_rtss(ctypes.string_at(v, totale), self.pid, k.GetTickCount())
+        finally:
+            if v:
+                k.UnmapViewOfFile(v)
+            k.CloseHandle(h)
+
+    def riga(self):
+        s = self.storia
+        media, minimo = (round(sum(s) / len(s)), min(s)) if s else (-1, -1)
+        return f"FPS {self.fps} {media} {minimo} {int(time.time() - self.inizio)}"
+
+
+# ---------- stampante Bambu Lab, in sola lettura ----------
+STATI = {"RUNNING": 1, "PREPARE": 1, "SLICING": 1, "PAUSE": 2, "FINISH": 3, "FAILED": 4}
+
+
+class Stampa:
+    def __init__(self, cfg):
+        self.cfg, self.dati, self.visto, self.stampava, self.finita = cfg, {}, 0.0, False, 0.0
+
+    def start(self):
+        c = self.cfg
+        if not all(c.get(k) for k in ("ip", "codice", "seriale")):
+            return
+        try:
+            import paho.mqtt.client as mqtt
+        except ImportError:
+            print("Stampante: manca paho-mqtt, rilancia 1_installa.bat")
+            return
+        m = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        m.username_pw_set("bblp", c["codice"])
+        m.tls_set(cert_reqs=ssl.CERT_NONE)  # la stampante usa un certificato suo
+        m.tls_insecure_set(True)
+        m.on_connect = self.connesso
+        m.on_message = lambda _m, _u, msg: self.arriva(msg.payload)
+        m.reconnect_delay_set(5, 60)
+        m.connect_async(c["ip"], 8883, 30)
+        m.loop_start()
+
+    def connesso(self, m, _u, _f, motivo, _p):
+        if motivo.is_failure:
+            print(f"Stampante: accesso rifiutato ({motivo}), controlla codice e IP")
+            return
+        print("Stampante collegata")
+        s = self.cfg["seriale"]
+        m.subscribe(f"device/{s}/report")
+        # chiede una volta lo stato completo: la A1 mini poi manda solo cio' che cambia
+        m.publish(f"device/{s}/request", json.dumps({"pushing": {"sequence_id": "0", "command": "pushall"}}))
+
+    def arriva(self, testo):
+        try:
+            p = json.loads(testo).get("print")
+        except (ValueError, AttributeError):
+            return
+        if isinstance(p, dict):
+            self.dati.update(p)
+            self.visto = time.time()
+            stato = STATI.get(self.dati.get("gcode_state"), 0)
+            if stato == 3 and self.stampava:
+                self.finita = time.time()
+            self.stampava = stato in (1, 2)
+
+    def righe(self):
+        d = self.dati
+        if not self.visto or time.time() - self.visto > 120:
+            return ["PRN -1 0 0 0 0 0 0"]
+        stato = STATI.get(d.get("gcode_state"), 0)
+        if stato == 3 and time.time() - self.finita > 1800:
+            stato = 0  # una stampa finita da un pezzo non e' piu' una notizia
+
+        def n(k):
+            try:
+                return round(float(d.get(k) or 0))
+            except (TypeError, ValueError):
+                return 0
+        resta = n("mc_remaining_time")
+        fine = (datetime.now() + timedelta(minutes=resta)).strftime("%H:%M") if resta else ""
+        return [f"PNAME {d.get('subtask_name') or 'Stampa'}", f"PEND {fine}",
+                f"PRN {stato} {n('mc_percent')} {resta} {n('layer_num')} {n('total_layer_num')} "
+                f"{n('nozzle_temper')} {n('bed_temper')}"]
+
+
+# ---------- meteo di domani, da Open-Meteo ----------
+CIELO = [((0,), 0, "Sereno"), ((1, 2), 1, "Poco nuvoloso"), ((3,), 2, "Nuvoloso"), ((45, 48), 3, "Nebbia"),
+         (range(51, 68), 4, "Pioggia"), (range(71, 78), 5, "Neve"), (range(80, 83), 4, "Rovesci"),
+         ((85, 86), 5, "Neve"), (range(95, 100), 6, "Temporali")]
+
+
+class Meteo(Fonte):
+    def __init__(self, citta):
+        super().__init__()
+        self.citta, self.posto, self.righe = citta, None, []
+        self.sveglia = threading.Event()
+
+    def imposta(self, citta):
+        if citta != self.citta:
+            self.citta, self.posto, self.righe = citta, None, []
+            self.sveglia.set()
+
+    def run(self):
+        while True:
+            attesa = 3600
+            if self.citta:
+                try:
+                    self.leggi()
+                except Exception as e:
+                    print(f"Meteo: {e}")
+                    attesa = 300
+            self.sveglia.wait(attesa)
+            self.sveglia.clear()
+
+    @staticmethod
+    def chiedi(url, **q):
+        with urllib.request.urlopen(url + "?" + urllib.parse.urlencode(q), timeout=10) as r:
+            return json.load(r)
+
+    def leggi(self):
+        if not self.posto:
+            r = self.chiedi("https://geocoding-api.open-meteo.com/v1/search", name=self.citta, count=1, language="it")
+            if not r.get("results"):
+                raise ValueError(f"città {self.citta!r} non trovata")
+            self.posto = r["results"][0]
+        self.righe = self.leggi_giorno(self.chiedi(
+            "https://api.open-meteo.com/v1/forecast", latitude=self.posto["latitude"], longitude=self.posto["longitude"],
+            daily="weather_code,temperature_2m_max,temperature_2m_min", timezone="auto", forecast_days=2)["daily"])
+
+    @staticmethod
+    def leggi_giorno(d):
+        codice = d["weather_code"][1]
+        icona, testo = next(((i, t) for c, i, t in CIELO if codice in c), (2, "Variabile"))
+        return [f"MET {icona} {round(d['temperature_2m_min'][1])} {round(d['temperature_2m_max'][1])}", f"METT {testo}"]
