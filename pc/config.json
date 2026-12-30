@@ -14,6 +14,7 @@
   },
   "studio": {"minuti": 25, "pausa": 5, "pausa_lunga": 15},
   "stampante": {"mostra": false, "ip": "", "codice": "", "seriale": ""},
+  "musica": {"solo": "spotify"},
   "meteo": {"citta": ""},
   "giochi": [],
   "profili": {"gioco": "gioco", "obs64.exe": "obs", "Code.exe": "codice"},

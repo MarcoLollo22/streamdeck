@@ -30,6 +30,7 @@ CONFIG = Path(__file__).with_name("config.json")
 GUIDA = None  # prima configurazione, la usa solo StreamDeck.exe (vedi guida.py)
 CODA = []  # comandi per lo schermo chiesti dal menu dell'icona
 COLLEGATO = threading.Event()
+MUSICA = {"traccia_prec": "prev", "play": "play", "traccia_succ": "next"}
 AZIONI = ("tasti", "apri", "comando", "pagina")
 
 VK = {
@@ -80,7 +81,7 @@ def carica():
     for programma, pagina in profili.items():
         if pagina not in pagine:
             raise ValueError(f"profili: {programma!r} punta alla pagina {pagina!r}, che non esiste")
-    for k in ("studio", "stampante", "meteo"):
+    for k in ("studio", "stampante", "meteo", "musica"):
         cfg.setdefault(k, {})
     cfg.setdefault("giochi", [])
     for nome, pulsanti in [*pagine.items(), ("dashboard", dash["rapidi"])]:
@@ -230,6 +231,11 @@ class Deck:
             self.mostra()
         else:
             try:
+                comando = MUSICA.get(b.get("tasti", "").lower())
+                if comando and self.f["musica"].comanda(comando):
+                    return
+                if comando == "play" and self.f["musica"].solo == "spotify":
+                    b = {"apri": "spotify:"}  # chiuso: play lo apre
                 esegui(b)
             except Exception as e:
                 print(f"   non riuscito: {e}")
@@ -373,7 +379,7 @@ def main(args=None):
         return
     if os.name != "nt":
         print("Attenzione: tasti e apertura programmi funzionano solo su Windows.")
-    fonti = {"sensori": Sensori(), "musica": Musica(), "primo": PrimoPiano(cfg["giochi"]),
+    fonti = {"sensori": Sensori(), "musica": Musica(cfg["musica"].get("solo", "spotify")), "primo": PrimoPiano(cfg["giochi"]),
              "stampa": Stampa(cfg["stampante"]), "meteo": Meteo(cfg["meteo"].get("citta", ""))}
     for f in fonti.values():
         f.start()

@@ -38,10 +38,12 @@ class Fonte(threading.Thread):
             time.sleep(self.pausa)
 
 
-# ---------- musica: quella che Windows mostra nel riquadro del volume ----------
+# ---------- musica: solo Spotify, letto e comandato attraverso Windows ----------
 class Musica(Fonte):
-    def __init__(self):
+    def __init__(self, solo="spotify"):
         super().__init__()
+        self.solo = solo.lower()  # vuoto = qualunque programma
+        self.loop = self.sessione = None
         self.stato, self.pos, self.durata, self.titolo, self.artista = 0, 0, 0, "", ""
 
     def run(self):
@@ -54,20 +56,45 @@ class Musica(Fonte):
         asyncio.run(self.segui(M))
 
     async def segui(self, M):
-        manager = None
+        manager, self.loop = None, asyncio.get_running_loop()
         while True:
             try:
                 manager = manager or await M.request_async()
-                await self.leggi(manager.get_current_session())
+                self.sessione = self.scegli(manager)
+                await self.leggi(self.sessione)
             except Exception as e:
                 print(f"Musica: {e}")
-                manager, self.stato = None, 0
+                manager, self.sessione, self.stato = None, None, 0
                 await asyncio.sleep(10)
             await asyncio.sleep(1)
 
+    def scegli(self, manager):
+        if not self.solo:
+            return manager.get_current_session()
+        return next((s for s in manager.get_sessions() if self.solo in s.source_app_user_model_id.lower()), None)
+
+    def comanda(self, cosa):
+        """prev, play o next. False se il programma non e' aperto."""
+        if not self.loop or not self.sessione:
+            return False
+        asyncio.run_coroutine_threadsafe(self.manda(self.sessione, cosa), self.loop)
+        return True
+
+    async def manda(self, s, cosa):
+        try:
+            await {"prev": s.try_skip_previous_async, "play": s.try_toggle_play_pause_async,
+                   "next": s.try_skip_next_async}[cosa]()
+            await asyncio.sleep(0.4)  # il tempo che il nuovo brano compaia
+            await self.leggi(s)
+        except Exception as e:
+            print(f"Musica: {e}")
+
     async def leggi(self, s):
         if s is None:
-            self.stato = 0
+            self.pos = self.durata = 0
+            self.titolo, self.artista, self.stato = "Spotify è chiuso", "Tocca play per aprirlo", 1
+            if self.solo != "spotify":
+                self.titolo, self.artista, self.stato = "", "", 0
             return
         p = await s.try_get_media_properties_async()
         t = s.get_timeline_properties()

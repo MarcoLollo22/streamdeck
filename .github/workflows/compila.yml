@@ -4,11 +4,14 @@ on:
     branches: [main]
     paths: ["pc/**", ".github/workflows/**"]
   workflow_dispatch:
+concurrency:
+  group: compila
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
   compila:
-    runs-on: windows-2022
+    runs-on: windows-latest
     env:
       PYTHONUTF8: "1"
     steps:

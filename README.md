@@ -35,6 +35,7 @@ Quando hai fatto, tocca **Ho finito**.
 - **Scorri di lato** per passare tra pulsanti, dashboard, gioco, musica e studio.
 - Il tasto arancione **Stream deck** riporta sempre ai pulsanti.
 - Quando apri un gioco, la sua schermata compare da sola.
+- La schermata Musica segue l'app di **Spotify** aperta sul PC. Se è chiusa, tocca play per aprirla.
 - Se non usi il PC per 5 minuti parte il salvaschermo. Muovi il mouse per tornare.
 
 L'icona arancione vicino all'orologio di Windows apre il menu: istruzioni, avvio con Windows, calibrazione, disinstallazione.
