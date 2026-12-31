@@ -145,12 +145,29 @@ def main():
     if not fatta.exists():
         threading.Thread(target=cerca, daemon=True).start()
 
+    def collega_spotify():
+        import spotify
+        from guida import powershell
+        subprocess.run("clip", input=spotify.RITORNO, text=True, creationflags=NASCOSTA)
+        webbrowser.open("https://developer.spotify.com/dashboard")
+        _, codice = powershell("Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.Interaction]::InputBox("
+                               "'Nella pagina aperta crea una app. Come Redirect URI incolla con Ctrl+V (e gia copiato), "
+                               "spunta Web API e salva. Poi incolla qui il Client ID.','Collega Spotify')")
+        if not codice:
+            return
+        try:
+            spotify.collega(codice, deck.CONFIG.with_name("spotify.json"))
+            messaggio("Spotify è collegato.")
+        except RuntimeError as e:
+            messaggio(f"Non riuscito: {e}", 0x30)
+
     import pystray
     from pystray import MenuItem as V, Menu
     pystray.Icon("streamdeck", immagine(), "Stream deck", Menu(
         V("Cambia i pulsanti", lambda: subprocess.Popen(["notepad", str(deck.CONFIG)]), default=True),
         V("Istruzioni", lambda: webbrowser.open(SITO)),
         V("Rifai la configurazione guidata", rifai),
+        V("Collega l'account Spotify", lambda: threading.Thread(target=collega_spotify, daemon=True).start()),
         V("Avvia con Windows", lambda: imposta_avvio(not avvio_attivo()), checked=lambda _: avvio_attivo()),
         Menu.SEPARATOR,
         V("Gira lo schermo", lambda: deck.CODA.append("ROT")),

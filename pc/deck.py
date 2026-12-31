@@ -25,6 +25,7 @@ from serial.tools import list_ports
 
 from fonti import Meteo, Musica, PrimoPiano, Stampa
 from sensori import Sensori
+from spotify import Account, Brani
 
 CONFIG = Path(__file__).with_name("config.json")
 GUIDA = None  # prima configurazione, la usa solo StreamDeck.exe (vedi guida.py)
@@ -379,7 +380,8 @@ def main(args=None):
         return
     if os.name != "nt":
         print("Attenzione: tasti e apertura programmi funzionano solo su Windows.")
-    fonti = {"sensori": Sensori(), "musica": Musica(cfg["musica"].get("solo", "spotify")), "primo": PrimoPiano(cfg["giochi"]),
+    musica = Brani(Account(CONFIG.with_name("spotify.json")), Musica(cfg["musica"].get("solo", "spotify")))
+    fonti = {"sensori": Sensori(), "musica": musica, "primo": PrimoPiano(cfg["giochi"]),
              "stampa": Stampa(cfg["stampante"]), "meteo": Meteo(cfg["meteo"].get("citta", ""))}
     for f in fonti.values():
         f.start()

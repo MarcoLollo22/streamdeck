@@ -2,9 +2,11 @@
 import base64
 import ctypes
 from ctypes import wintypes
+from pathlib import Path
 
 import fonti
 import guida
+import spotify
 
 p = fonti.PrimoPiano([])
 p.leggi()
@@ -20,4 +22,5 @@ codice, testo = guida.powershell(
     f"$e = $null; [void][Management.Automation.Language.Parser]::ParseInput([Text.Encoding]::Unicode.GetString("
     f"[Convert]::FromBase64String('{b}')), [ref]$null, [ref]$e); $e | Out-String; exit $e.Count")
 assert codice == 0, testo
+assert spotify.Brani(spotify.Account(Path('manca.json')), fonti.Musica()).solo == "spotify"
 print("tutto a posto")

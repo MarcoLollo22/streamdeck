@@ -35,7 +35,7 @@ Quando hai fatto, tocca **Ho finito**.
 - **Scorri di lato** per passare tra pulsanti, dashboard, gioco, musica e studio.
 - Il tasto arancione **Stream deck** riporta sempre ai pulsanti.
 - Quando apri un gioco, la sua schermata compare da sola.
-- La schermata Musica segue l'app di **Spotify** aperta sul PC. Se è chiusa, tocca play per aprirla.
+- La schermata Musica segue l'app di **Spotify** aperta sul PC. Con Spotify Premium puoi seguire anche il telefono: dal menu dell'icona scegli **Collega l'account Spotify**.
 - Se non usi il PC per 5 minuti parte il salvaschermo. Muovi il mouse per tornare.
 
 L'icona arancione vicino all'orologio di Windows apre il menu: istruzioni, avvio con Windows, calibrazione, disinstallazione.
@@ -51,7 +51,7 @@ Dal menu dell'icona scegli **Cambia i pulsanti**, modifica il testo e salva: lo 
 
 Icone: play, start, pause, next, prev, volup, voldown, mute, mic, game, chat, web, music, folder, back, camera, rec, lock, chart, code, screen, save, reset, grid.
 
-**Microfono e OBS:** quei pulsanti inviano i tasti da F13 a F20, che le tastiere normali non hanno. Quando Discord o OBS ti chiedono la scorciatoia, tocca il pulsante sul deck.
+**Muto Discord e OBS:** quei pulsanti inviano i tasti da F13 a F20, che le tastiere normali non hanno. Quando Discord o OBS ti chiedono la scorciatoia, tocca il pulsante sul deck. In Discord: Impostazioni utente > Combinazioni tasti > aggiungi **Attiva/disattiva muto**, registra, poi esci dalle impostazioni.
 
 **Hai una stampante Bambu Lab?** In `stampante` metti `"mostra": true` e compila `ip`, `codice` e `seriale`: li trovi nelle impostazioni della stampante. Poi chiudi e riapri il programma. Il codice dà accesso alla stampante, quindi non condividere quel file.
 

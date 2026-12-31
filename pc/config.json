@@ -9,7 +9,7 @@
     "scorrimento": true,
     "rapidi": [
       {"nome": "Play", "icona": "play", "colore": "#2E6F6B", "tasti": "play"},
-      {"nome": "Microfono", "icona": "mic", "colore": "#6B4FA0", "tasti": "f13"}
+      {"nome": "Muto Discord", "icona": "mic", "colore": "#E8A317", "tasti": "f13"}
     ]
   },
   "studio": {"minuti": 25, "pausa": 5, "pausa_lunga": 15},
@@ -27,7 +27,7 @@
       {"nome": "Indietro", "icona": "prev", "colore": "#3A3F4B", "tasti": "traccia_prec"},
       {"nome": "Play", "icona": "play", "colore": "#3A3F4B", "tasti": "play"},
       {"nome": "Avanti", "icona": "next", "colore": "#3A3F4B", "tasti": "traccia_succ"},
-      {"nome": "Microfono", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
+      {"nome": "Muto Discord", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
       {"nome": "Volume -", "icona": "voldown", "colore": "#2E6F6B", "tasti": "volume_giu"},
       {"nome": "Volume +", "icona": "volup", "colore": "#2E6F6B", "tasti": "volume_su"},
       {"nome": "Muto", "icona": "mute", "colore": "#2E6F6B", "tasti": "muto"},
@@ -48,7 +48,7 @@
       {"nome": "Torna", "icona": "back", "colore": "#6B4FA0", "pagina": "principale"}
     ],
     "gioco": [
-      {"nome": "Microfono", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
+      {"nome": "Muto Discord", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
       {"nome": "Discord", "icona": "chat", "colore": "#5865F2", "apri": "discord://"},
       {"nome": "Cattura", "icona": "camera", "colore": "#B5476B", "tasti": "win+shift+s"},
       {"nome": "OBS Rec", "icona": "rec", "colore": "#C4302B", "tasti": "f14"},
@@ -66,7 +66,7 @@
       {"nome": "Diretta", "icona": "web", "colore": "#C4302B", "tasti": "f15"},
       {"nome": "Scena 1", "icona": "screen", "colore": "#1B4F8A", "tasti": "f16"},
       {"nome": "Scena 2", "icona": "screen", "colore": "#1B4F8A", "tasti": "f17"},
-      {"nome": "Microfono", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
+      {"nome": "Muto Discord", "icona": "mic", "colore": "#E8A317", "tasti": "f13"},
       {"nome": "Webcam", "icona": "camera", "colore": "#B5476B", "tasti": "f18"},
       {"nome": "Audio PC", "icona": "mute", "colore": "#2E6F6B", "tasti": "f19"},
       {"nome": "Scena 3", "icona": "screen", "colore": "#1B4F8A", "tasti": "f20"},
