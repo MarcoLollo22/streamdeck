@@ -107,12 +107,12 @@ class Musica(Fonte):
 
     def da_finestra(self):
         """Riserva: il titolo della finestra di Spotify e' 'Artista - Brano' mentre suona."""
-        self.finestra, titolo = finestra_spotify() if self.solo == "spotify" else (0, "")
+        self.finestra, titolo = finestra_spotify()
         self.pos = self.durata = 0
         if not self.finestra:
             self.titolo, self.artista, self.stato = "Spotify è chiuso", "Tocca play per aprirlo", 1
             if self.solo != "spotify":
-                self.titolo, self.artista, self.stato = "", "", 0
+                self.titolo, self.artista = "Nessuna musica", "Avvia un brano sul PC"
         elif " - " in titolo:
             if self.ultimo[0] != titolo:
                 self.ultimo = (titolo, time.monotonic())
@@ -161,7 +161,7 @@ class Musica(Fonte):
 
     def alla_finestra(self, cosa):
         """Lo stesso comando dei tasti multimediali, ma diretto a Spotify."""
-        if not self.finestra and WIN and self.solo == "spotify":
+        if not self.finestra and WIN:
             self.finestra = finestra_spotify()[0]
         if not self.finestra:
             return False
@@ -191,16 +191,19 @@ class Musica(Fonte):
             self.da_finestra()
             return
         p = await s.try_get_media_properties_async()
+        if not p or not p.title:  # Windows conosce il programma ma non il brano
+            self.da_finestra()
+            return
         t = s.get_timeline_properties()
         suona = int(s.get_playback_info().playback_status) == 4
         pos = t.position.total_seconds()
         if suona and t.last_updated_time.year > 2000:
             pos += (datetime.now(timezone.utc) - t.last_updated_time).total_seconds()
         durata = t.end_time.total_seconds()
-        self.titolo, self.artista = (p.title, p.artist) if p else ("", "")
+        self.titolo, self.artista = p.title, p.artist
         self.pos = int(max(0, min(pos, durata) if durata else pos))
         self.durata = int(durata)
-        self.stato = 0 if not self.titolo else 2 if suona else 1
+        self.stato = 2 if suona else 1
 
 
 # ---------- programma in primo piano, gioco, FPS ----------

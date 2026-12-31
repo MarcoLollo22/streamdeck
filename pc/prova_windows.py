@@ -23,4 +23,6 @@ codice, testo = guida.powershell(
     f"[Convert]::FromBase64String('{b}')), [ref]$null, [ref]$e); $e | Out-String; exit $e.Count")
 assert codice == 0, testo
 assert spotify.Brani(spotify.Account(Path('manca.json')), fonti.Musica()).solo == "spotify"
+import controlla
+controlla.main()
 print("tutto a posto")
