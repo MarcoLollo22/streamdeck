@@ -79,6 +79,7 @@ class Musica(Fonte):
         self.solo = solo.lower()  # vuoto = qualunque programma
         self.loop = self.sessione = None
         self.nota, self.finestra, self.ultimo = "", 0, ("", 0.0)
+        self.copertina, self.brano, self.cambio = None, None, 0.0  # copertina: il file dell'immagine
         self.stato, self.pos, self.durata, self.titolo, self.artista = 0, 0, 0, "", ""
 
     def run(self):
@@ -123,6 +124,7 @@ class Musica(Fonte):
         """Riserva: il titolo della finestra di Spotify e' 'Artista - Brano' mentre suona."""
         self.finestra, titolo = finestra_spotify()
         self.pos = self.durata = 0
+        self.copertina = self.brano = None
         if not self.finestra:
             self.titolo, self.artista, self.stato = "Spotify è chiuso", "Tocca play per aprirlo", 1
             if self.solo != "spotify":
@@ -165,6 +167,21 @@ class Musica(Fonte):
             self.nota = nota
             print(nota)
         return trovata
+
+    async def immagine(self, riferimento):
+        if riferimento is None:
+            return None
+        try:
+            from winrt.windows.storage.streams import Buffer, InputStreamOptions
+            flusso = await riferimento.open_read_async()
+            if not 0 < flusso.size < 5_000_000:
+                return None
+            b = Buffer(flusso.size)
+            letto = await flusso.read_async(b, b.capacity, InputStreamOptions.READ_AHEAD)
+            return bytes(memoryview(letto))[:letto.length] or None
+        except Exception as e:
+            print(f"Copertina: {e!r}")
+            return None
 
     def comanda(self, cosa):
         """prev, play o next. False se il programma non e' aperto."""
@@ -215,6 +232,13 @@ class Musica(Fonte):
             pos += (datetime.now(timezone.utc) - t.last_updated_time).total_seconds()
         durata = t.end_time.total_seconds()
         self.titolo, self.artista = p.title, p.artist
+        if self.brano != (p.title, p.artist):
+            self.brano, self.cambio = (p.title, p.artist), time.monotonic()
+        passati = time.monotonic() - self.cambio
+        if passati < 8:  # la copertina nuova arriva un attimo dopo il titolo
+            dati = await self.immagine(p.thumbnail)
+            if dati or passati > 4:
+                self.copertina = dati
         self.pos = int(max(0, min(pos, durata) if durata else pos))
         self.durata = int(durata)
         self.stato = 2 if suona else 1

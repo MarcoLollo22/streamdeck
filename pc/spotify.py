@@ -82,6 +82,7 @@ class Account(threading.Thread):
         self.archivio, self.dati, self.letto = archivio, {}, None
         self.token, self.scade = "", 0.0
         self.titolo, self.artista, self.stato, self.durata = "Collego Spotify...", "", 1, 0
+        self.copertina, self.indirizzo = None, None
         self.base, self.da = 0.0, time.monotonic()
         self.sveglia, self.guasto = threading.Event(), ""
 
@@ -127,6 +128,15 @@ class Account(threading.Thread):
         self.titolo, self.artista, self.stato = titolo, artista, stato
         self.base, self.da, self.durata = pos, time.monotonic(), durata
 
+    def scarica(self, indirizzo):
+        if indirizzo != self.indirizzo:
+            self.indirizzo = indirizzo
+            try:
+                with urllib.request.urlopen(indirizzo, timeout=10) as f:
+                    self.copertina = f.read(5_000_000)
+            except (OSError, ValueError, AttributeError):
+                self.copertina = None
+
     def leggi(self):
         d = self.chiama(coda="?additional_types=track,episode")
         b = (d or {}).get("item")
@@ -135,6 +145,8 @@ class Account(threading.Thread):
         elif not b:
             self.scrivi("Pubblicità" if d.get("currently_playing_type") == "ad" else "Spotify", "", 2 if d.get("is_playing") else 1)
         else:
+            foto = (b.get("album") or b.get("show") or {}).get("images") or [{}]
+            self.scarica(min(foto, key=lambda f: abs((f.get("width") or 640) - 300)).get("url"))
             artisti = ", ".join(a["name"] for a in b.get("artists", [])) or b.get("show", {}).get("name", "")
             self.scrivi(b["name"], artisti, 2 if d.get("is_playing") else 1,
                         (d.get("progress_ms") or 0) / 1000, b.get("duration_ms", 0) // 1000)

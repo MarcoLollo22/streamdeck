@@ -23,6 +23,30 @@ codice, testo = guida.powershell(
     f"[Convert]::FromBase64String('{b}')), [ref]$null, [ref]$e); $e | Out-String; exit $e.Count")
 assert codice == 0, testo
 assert spotify.Brani(spotify.Account(Path('manca.json')), fonti.Musica()).solo == "spotify"
+# una copertina letta come la passa Windows, e preparata per lo schermo
+import asyncio
+import io
+
+from PIL import Image
+from winrt.windows.storage.streams import DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference
+
+import copertina
+
+
+async def giro(dati):
+    flusso = InMemoryRandomAccessStream()
+    w = DataWriter(flusso)
+    w.write_bytes(dati)
+    await w.store_async()
+    return await fonti.Musica().immagine(RandomAccessStreamReference.create_from_stream(flusso))
+
+f = io.BytesIO()
+Image.linear_gradient("L").convert("RGB").resize((300, 300)).save(f, "PNG")
+letta = asyncio.run(giro(f.getvalue()))
+assert letta == f.getvalue(), "copertina letta male"
+assert len(copertina.prepara(letta)) == 165
+print("copertina letta e preparata")
+
 import controlla
 controlla.main()
 print("tutto a posto")

@@ -15,6 +15,7 @@
     PAGE <nome> / BTN <0-11> <RRGGBB> <icona> <etichetta> / SHOW
     FPS <fps> <media> <minimo> <secondi>   GNAME <gioco>
     MUS <0 niente,1 pausa,2 suona> <posizione> <durata>   MTIT <titolo>  MART <artista>
+    ART <0|1>, ARTP <n> <base64>, ARTR <riga> <base64>   copertina 160x160 a 256 colori
     PRN <stato> <%> <minuti> <strato> <strati> <ugello> <piatto>   PNAME <nome>  PEND <HH:MM>
         stato: -1 non collegata, 0 ferma, 1 stampa, 2 pausa, 3 finita, 4 errore
     MET <icona 0-6> <min> <max>  METT <testo>   meteo di domani

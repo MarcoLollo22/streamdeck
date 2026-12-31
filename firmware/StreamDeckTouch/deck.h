@@ -33,7 +33,7 @@ bool online = false, inv = false, dark = false, saver = false, hw = true;
 uint8_t rot = 1, lum = 100;
 int limitTemp = 85, idleBack = 0;
 uint32_t lastPing = 0, lastTouch = 0, lastReady = 0, sweepAt = 0, now_ = 0;
-char line[160], pill[28] = "";
+char line[260], pill[28] = "";
 size_t len = 0;
 
 enum { CPU, TCPU, WCPU, GPU, TGPU, WGPU, RAM, RAMT, VRAM, VRAMT, DOWN, UP, NSTAT };
@@ -44,6 +44,8 @@ int8_t hist[2][NH];
 int16_t fpsHist[60];
 struct { int fps = -1, avg = -1, low = -1, secs = 0; char name[40] = ""; } game;
 struct { int state = 0, pos = 0, dur = 0; uint32_t at = 0; char title[80] = "", artist[60] = ""; } music;
+const int AW = 160, AX = 12, AY = 66;         // copertina: 256 colori scelti dal PC
+struct { bool on = false; int got = 0; uint16_t pal[256]; uint8_t px[AW * AW]; } art;
 struct { int state = -1, pct = 0, left = 0, layer = 0, layers = 0, noz = 0, bed = 0; char name[48] = "", end[8] = ""; } job;
 struct { int icon = -1, lo = 0, hi = 0; char text[28] = ""; } meteo;
 struct { int len[3] = { 25, 5, 15 }; int phase = 0; bool run = false; uint32_t end = 0, left = 25 * 60000UL; int done = 0; uint32_t alert = 0; } pomo;
@@ -413,7 +415,16 @@ void pageMusic(Cv &c) {
   for (const char *p = music.title; *p; p++) hash = hash * 31 + (uint8_t)*p;
   const uint16_t pal[4] = { CORAL, GOLD, MINT, VIOLET };
   uint16_t lab = any ? pal[hash % 4] : DIM;
-  if (c.see(vx - 88, vy - 92, 190, 184)) {
+  if (art.on && any && c.see(AX, AY, AW, AW)) {
+    const int R = 8;                          // si scopre dall'alto mentre arriva
+    for (int y = max(c.y0, AY); y < min(c.y1, AY + AW); y++) for (int x = max(c.x0, AX); x < min(c.x1, AX + AW); x++) {
+      int i = x - AX, j = y - AY; uint16_t k = j < art.got ? art.pal[art.px[j * AW + i]] : rgb(0x241E1F);
+      float ex = i < R ? R - i - .5f : i >= AW - R ? i - AW + R + .5f : 0, ey = j < R ? R - j - .5f : j >= AW - R ? j - AW + R + .5f : 0;
+      if (ex > 0 && ey > 0) { float d = R - sqrtf(ex * ex + ey * ey) + .5f; if (d <= 0) continue; if (d < 1) k = mix(BG, k, d); }
+      c.px(x, y, k);
+    }
+  }
+  if (!(art.on && any) && c.see(vx - 88, vy - 92, 190, 184)) {
     // vinile: solchi e due riflessi fermi, etichetta che gira
     for (int y = max(c.y0, vy - 84); y < min(c.y1, vy + 85); y++) for (int x = max(c.x0, vx - 84); x < min(c.x1, vx + 85); x++) {
       float dx = x - vx, dy = y - vy, r = sqrtf(dx * dx + dy * dy);
@@ -889,6 +900,20 @@ void handle(char *s) {
     sscanf(v, "%d %d %d", &music.state, &music.pos, &music.dur); music.at = now_;
     if (st != music.state && curPage == MUSIC) redraw(); else if (d != music.dur || abs(p - music.pos) > 2) area(MUSIC);
   } else if (is("MTIT")) { store(music.title, v); area(MUSIC); }
+  else if (is("ART")) {                       // 1: arriva una copertina, 0: nessuna
+    bool on = atoi(v); if (!on && !art.on) return;
+    art.on = on; art.got = 0; area(MUSIC);
+  } else if (is("ARTP") || is("ARTR")) {      // <primo colore o riga> <dati in base64>
+    int n = atoi(v), at = is("ARTP") ? n * 2 : n * AW, k = 0, bits = 0; const char *p = strchr(v, ' ');
+    uint8_t *out = is("ARTP") ? (uint8_t *)art.pal : art.px; int room = is("ARTP") ? (int)sizeof art.pal : (int)sizeof art.px;
+    if (!p || n < 0) return;
+    for (p++; *p && *p != '='; p++) {
+      int q = *p >= 'a' ? *p - 71 : *p >= 'A' ? *p - 65 : *p >= '0' ? *p + 4 : *p == '+' ? 62 : 63;
+      k = (k << 6 | q) & 0xFFFF; bits += 6;
+      if (bits >= 8) { bits -= 8; if (at < room) out[at++] = k >> bits; }
+    }
+    if (is("ARTR")) { art.got = min(n + 1, AW); if (n % 16 == 15) { if (curPage == MUSIC && !saver) refresh(AX, AY + n - 15, AW, 16); else if (!still()) dirty = true; } }
+  }
   else if (is("MART")) { store(music.artist, v); area(MUSIC); }
   else if (is("PRN")) {
     sscanf(v, "%d %d %d %d %d %d %d", &job.state, &job.pct, &job.left, &job.layer, &job.layers, &job.noz, &job.bed);
@@ -1056,8 +1081,8 @@ void loop() {
       if (fabsf(shown[k] - drawn[k]) > .25f || (alarm && ph != phase)) { drawn[k] = shown[k]; refresh(8 + k * 152, 36, 150, 150); }
     }
     phase = ph;
-  } else if (curPage == MUSIC && music.state == 2) {
-    refresh(64, 118, 56, 56);
+  } else if (curPage == MUSIC && music.state == 2) {   // qui gira il disco, se non c'e' la copertina
+    if (!art.on) refresh(64, 118, 56, 56);
     if (tick) refresh(200, 186, 272, 58);
   } else if (curPage == STUDY && (pomo.alert ? now_ % 350 < 40 : tick && pomo.run)) refresh(12, 44, 200, 206);
   else if (curPage == PRINT && job.state == 1 && now_ % 66 < 34) {

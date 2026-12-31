@@ -23,12 +23,13 @@ from pathlib import Path
 import serial
 from serial.tools import list_ports
 
+from copertina import prepara
 from fonti import Meteo, Musica, PrimoPiano, Stampa
 from sensori import Sensori
 from spotify import Account, Brani
 
 CONFIG = Path(__file__).with_name("config.json")
-VERSIONE = "7 (31 dicembre)"
+VERSIONE = "8 (31 dicembre)"
 GUIDA = None  # prima configurazione, la usa solo StreamDeck.exe (vedi guida.py)
 CODA = []  # comandi per lo schermo chiesti dal menu dell'icona
 COLLEGATO = threading.Event()
@@ -193,6 +194,7 @@ class Deck:
         self.vista, self.prima, self.gioco, self.programma = 1, 1, "", ""
         self.salva, self.inviate, self.musica = False, {}, (0, 0.0)
         self.toccato = float("-inf")  # ultimo uso dello schermo
+        self.copertina, self.arte = False, []  # copertina mostrata e righe ancora da inviare
         self.cfg = carica()
         self.data_cfg = CONFIG.stat().st_mtime
         self.pagina = self.cfg["pagina_iniziale"]
@@ -234,6 +236,7 @@ class Deck:
         self.minuto = None
         self.inviate.clear()
         self.salva = False
+        self.copertina, self.arte = False, []
         self.invia(*righe_dashboard(self.cfg))
         self.mostra()
         if GUIDA:
@@ -272,6 +275,15 @@ class Deck:
         if self.inviate.get("MUS") != (m.stato, m.durata) or abs(m.pos - previsto) > 2:
             self.inviate["MUS"], self.musica = (m.stato, m.durata), (m.pos, time.monotonic())
             self.invia(f"MUS {m.stato} {m.pos} {m.durata}")
+
+        if m.copertina != self.copertina:
+            self.copertina = m.copertina
+            self.arte = ["ART 0"]
+            if self.copertina:
+                try:
+                    self.arte = prepara(self.copertina)
+                except Exception as e:  # senza Pillow, o immagine illeggibile: resta il disco
+                    print(f"Copertina: {e!r}")
 
         p = self.f["primo"]
         if p.gioco != self.gioco:
@@ -347,7 +359,10 @@ class Deck:
             self.invia(f"SAVE {int(salva)}")
 
     def passo(self):
-        self.buf += self.s.read(self.s.in_waiting or 1)
+        self.buf += self.s.read(self.s.in_waiting or (0 if self.arte else 1))
+        if self.arte:  # poche righe per volta, cosi' i tocchi non aspettano
+            self.invia(*self.arte[:6])
+            del self.arte[:6]
         *righe, self.buf = self.buf.split(b"\n")
         for r in righe:
             self.riga(r.decode("ascii", "ignore").strip())
