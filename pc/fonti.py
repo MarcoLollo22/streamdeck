@@ -69,6 +69,10 @@ def finestra_spotify(programma="spotify.exe"):
     return max(trovate)[1:] if trovate else (0, "")
 
 
+COMPONENTI = {"winrt-runtime", "winrt-windows-foundation", "winrt-windows-foundation-collections",
+              "winrt-windows-storage-streams", "winrt-windows-media", "winrt-windows-media-control"}
+
+
 class Musica(Fonte):
     def __init__(self, solo="spotify"):
         super().__init__()
@@ -86,24 +90,34 @@ class Musica(Fonte):
             time.sleep(1)
 
     def componente(self):
-        """Il lettore multimediale di Windows. Se manca, prova una volta a installarlo."""
-        for tentativo in range(2):
-            try:
-                from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
-                return M
-            except ImportError as e:
-                if not WIN or tentativo or getattr(sys, "frozen", False):
-                    if WIN:
-                        print(f"Musica: componente di Windows non disponibile ({e}), leggo dalla finestra di Spotify")
-                    return None
-                print("Musica: installo un componente che manca, un attimo...")
-                self.titolo, self.artista, self.stato = "Un attimo...", "Preparo la musica", 1
-                subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "winrt-runtime",
-                                "winrt-Windows.Media.Control", "winrt-Windows.Foundation", "winrt-Windows.Foundation.Collections",
-                                "winrt-Windows.Storage.Streams"], check=False)
-                for m in [m for m in sys.modules if m.split(".")[0] == "winrt"]:
-                    del sys.modules[m]
-                importlib.invalidate_caches()
+        """Il lettore multimediale di Windows. Se manca o e' incompatibile, lo sistema una volta."""
+        if WIN and not getattr(sys, "frozen", False) and self.prova_componente():
+            print("Musica: sistemo i componenti di Windows, ci vuole un minuto...")
+            self.titolo, self.artista, self.stato = "Un attimo...", "Preparo la musica", 1
+            # anche quelli installati da altri programmi: devono essere tutti della stessa generazione
+            from importlib import metadata
+            altri = {(d.metadata["Name"] or "").lower().replace("_", "-").replace(".", "-") for d in metadata.distributions()}
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "--disable-pip-version-check",
+                            *sorted(COMPONENTI | {n for n in altri if n.startswith("winrt-")})], check=False)
+            guasto = self.prova_componente()
+            if guasto:
+                print(f"Musica: componente di Windows non disponibile ({guasto}), leggo dalla finestra di Spotify")
+                return None
+            importlib.invalidate_caches()
+        try:
+            from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
+            return M
+        except Exception as e:
+            if WIN:
+                print(f"Musica: componente di Windows non disponibile ({e!r}), leggo dalla finestra di Spotify")
+            return None
+
+    @staticmethod
+    def prova_componente():
+        """Lo carica in un processo a parte. Restituisce "" se funziona, altrimenti l'errore."""
+        r = subprocess.run([sys.executable, "-c", "import winrt.windows.foundation.collections, winrt.windows.storage.streams, "
+                            "winrt.windows.media.control"], capture_output=True, text=True, errors="replace")
+        return "" if r.returncode == 0 else (r.stderr.strip().splitlines() or ["errore sconosciuto"])[-1]
 
     def da_finestra(self):
         """Riserva: il titolo della finestra di Spotify e' 'Artista - Brano' mentre suona."""

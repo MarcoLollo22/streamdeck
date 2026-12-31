@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Librerie
-        run: pip install pyinstaller pyserial psutil paho-mqtt pystray pillow winrt-runtime winrt-Windows.Media.Control winrt-Windows.Foundation winrt-Windows.Foundation.Collections winrt-Windows.Storage.Streams
+        run: pip install pyinstaller pyserial psutil paho-mqtt pystray pillow winrt-runtime winrt-Windows.Media winrt-Windows.Media.Control winrt-Windows.Foundation winrt-Windows.Foundation.Collections winrt-Windows.Storage.Streams
       - name: Funzioni di Windows
         working-directory: pc
         run: python prova_windows.py
