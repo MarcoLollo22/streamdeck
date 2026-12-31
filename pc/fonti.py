@@ -44,6 +44,7 @@ class Musica(Fonte):
         super().__init__()
         self.solo = solo.lower()  # vuoto = qualunque programma
         self.loop = self.sessione = None
+        self.nota = ""
         self.stato, self.pos, self.durata, self.titolo, self.artista = 0, 0, 0, "", ""
 
     def run(self):
@@ -71,7 +72,17 @@ class Musica(Fonte):
     def scegli(self, manager):
         if not self.solo:
             return manager.get_current_session()
-        return next((s for s in manager.get_sessions() if self.solo in s.source_app_user_model_id.lower()), None)
+        sessioni = list(manager.get_sessions())
+        trovata = next((s for s in sessioni if self.solo in s.source_app_user_model_id.lower()), None)
+        if trovata:
+            nota = f"Musica: leggo il brano da {trovata.source_app_user_model_id}"
+        else:
+            altri = ", ".join(s.source_app_user_model_id for s in sessioni) or "nessuno"
+            nota = f"Musica: l'app di Spotify non risulta aperta. Altri programmi con musica: {altri}"
+        if nota != self.nota:
+            self.nota = nota
+            print(nota)
+        return trovata
 
     def comanda(self, cosa):
         """prev, play o next. False se il programma non e' aperto."""
