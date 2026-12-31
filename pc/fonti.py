@@ -4,10 +4,13 @@ Ogni fonte gira per conto suo e, se le manca qualcosa, resta vuota senza
 fermare il resto. Su sistemi diversi da Windows musica e gioco sono vuoti.
 """
 import asyncio
+import importlib
 import json
 import os
 import ssl
 import struct
+import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -39,22 +42,85 @@ class Fonte(threading.Thread):
 
 
 # ---------- musica: solo Spotify, letto e comandato attraverso Windows ----------
+def finestra_spotify(programma="spotify.exe"):
+    """(finestra, titolo) dell'app di Spotify, anche se ridotta a icona; (0, "") se e' chiusa."""
+    if not WIN:
+        return 0, ""
+    import ctypes
+    from ctypes import wintypes
+    import psutil
+    u, trovate = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def guarda(w, _):
+        testo, classe, pid = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(80), wintypes.DWORD()
+        u.GetWindowTextW(wintypes.HWND(w), testo, 300)
+        u.GetClassNameW(wintypes.HWND(w), classe, 80)
+        if testo.value and classe.value.startswith("Chrome_WidgetWin"):
+            u.GetWindowThreadProcessId(wintypes.HWND(w), ctypes.byref(pid))
+            try:
+                if psutil.Process(pid.value).name().lower() == programma:
+                    trovate.append((" - " in testo.value, w, testo.value))
+            except psutil.Error:
+                pass
+        return True
+
+    u.EnumWindows(guarda, 0)
+    return max(trovate)[1:] if trovate else (0, "")
+
+
 class Musica(Fonte):
     def __init__(self, solo="spotify"):
         super().__init__()
         self.solo = solo.lower()  # vuoto = qualunque programma
         self.loop = self.sessione = None
-        self.nota = ""
+        self.nota, self.finestra, self.ultimo = "", 0, ("", 0.0)
         self.stato, self.pos, self.durata, self.titolo, self.artista = 0, 0, 0, "", ""
 
     def run(self):
-        try:
-            from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
-        except ImportError:
-            if WIN:
-                print("Musica: componente winrt non installato, la schermata resta vuota (vedi LEGGIMI.md)")
-            return
-        asyncio.run(self.segui(M))
+        M = self.componente()
+        if M:
+            asyncio.run(self.segui(M))
+        while WIN:  # senza il componente resta la finestra di Spotify
+            self.da_finestra()
+            time.sleep(1)
+
+    def componente(self):
+        """Il lettore multimediale di Windows. Se manca, prova una volta a installarlo."""
+        for tentativo in range(2):
+            try:
+                from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
+                return M
+            except ImportError as e:
+                if not WIN or tentativo or getattr(sys, "frozen", False):
+                    if WIN:
+                        print(f"Musica: componente di Windows non disponibile ({e}), leggo dalla finestra di Spotify")
+                    return None
+                print("Musica: installo un componente che manca, un attimo...")
+                self.titolo, self.artista, self.stato = "Un attimo...", "Preparo la musica", 1
+                subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "winrt-runtime",
+                                "winrt-Windows.Media.Control", "winrt-Windows.Foundation", "winrt-Windows.Foundation.Collections",
+                                "winrt-Windows.Storage.Streams"], check=False)
+                for m in [m for m in sys.modules if m.split(".")[0] == "winrt"]:
+                    del sys.modules[m]
+                importlib.invalidate_caches()
+
+    def da_finestra(self):
+        """Riserva: il titolo della finestra di Spotify e' 'Artista - Brano' mentre suona."""
+        self.finestra, titolo = finestra_spotify() if self.solo == "spotify" else (0, "")
+        self.pos = self.durata = 0
+        if not self.finestra:
+            self.titolo, self.artista, self.stato = "Spotify è chiuso", "Tocca play per aprirlo", 1
+            if self.solo != "spotify":
+                self.titolo, self.artista, self.stato = "", "", 0
+        elif " - " in titolo:
+            if self.ultimo[0] != titolo:
+                self.ultimo = (titolo, time.monotonic())
+            self.artista, self.titolo = titolo.split(" - ", 1)
+            self.pos, self.stato = int(time.monotonic() - self.ultimo[1]), 2
+        else:
+            artista, _, brano = self.ultimo[0].partition(" - ")
+            self.titolo, self.artista, self.stato = brano or "Spotify è in pausa", artista or "Tocca play", 1
 
     async def segui(self, M):
         manager, self.loop = None, asyncio.get_running_loop()
@@ -64,9 +130,11 @@ class Musica(Fonte):
                 self.sessione = self.scegli(manager)
                 await self.leggi(self.sessione)
             except Exception as e:
-                print(f"Musica: {e}")
-                manager, self.sessione, self.stato = None, None, 0
-                await asyncio.sleep(10)
+                if str(e) != self.nota:
+                    self.nota = str(e)
+                    print(f"Musica: {e!r}")
+                manager = self.sessione = None
+                self.da_finestra()
             await asyncio.sleep(1)
 
     def scegli(self, manager):
@@ -86,26 +154,41 @@ class Musica(Fonte):
 
     def comanda(self, cosa):
         """prev, play o next. False se il programma non e' aperto."""
-        if not self.loop or not self.sessione:
+        if self.loop and self.sessione:
+            asyncio.run_coroutine_threadsafe(self.manda(self.sessione, cosa), self.loop)
+            return True
+        return self.alla_finestra(cosa)
+
+    def alla_finestra(self, cosa):
+        """Lo stesso comando dei tasti multimediali, ma diretto a Spotify."""
+        if not self.finestra and WIN and self.solo == "spotify":
+            self.finestra = finestra_spotify()[0]
+        if not self.finestra:
             return False
-        asyncio.run_coroutine_threadsafe(self.manda(self.sessione, cosa), self.loop)
-        return True
+        import ctypes
+        from ctypes import wintypes
+        codice = {"next": 11, "prev": 12, "play": 14}[cosa]
+        return bool(ctypes.windll.user32.PostMessageW(wintypes.HWND(self.finestra), 0x0319, wintypes.WPARAM(self.finestra),
+                                                      wintypes.LPARAM(codice << 16)))
 
     async def manda(self, s, cosa):
         try:
-            await {"prev": s.try_skip_previous_async, "play": s.try_toggle_play_pause_async,
-                   "next": s.try_skip_next_async}[cosa]()
-            await asyncio.sleep(0.4)  # il tempo che il nuovo brano compaia
-            await self.leggi(s)
+            riuscito = await {"prev": s.try_skip_previous_async, "play": s.try_toggle_play_pause_async,
+                              "next": s.try_skip_next_async}[cosa]()
         except Exception as e:
-            print(f"Musica: {e}")
+            print(f"Musica: comando non riuscito ({e!r})")
+            riuscito = False
+        if riuscito is False:
+            self.alla_finestra(cosa)
+        await asyncio.sleep(0.4)  # il tempo che il nuovo brano compaia
+        try:
+            await self.leggi(s)
+        except Exception:
+            pass
 
     async def leggi(self, s):
         if s is None:
-            self.pos = self.durata = 0
-            self.titolo, self.artista, self.stato = "Spotify è chiuso", "Tocca play per aprirlo", 1
-            if self.solo != "spotify":
-                self.titolo, self.artista, self.stato = "", "", 0
+            self.da_finestra()
             return
         p = await s.try_get_media_properties_async()
         t = s.get_timeline_properties()

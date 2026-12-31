@@ -28,6 +28,7 @@ from sensori import Sensori
 from spotify import Account, Brani
 
 CONFIG = Path(__file__).with_name("config.json")
+VERSIONE = "5 (31 dicembre)"
 GUIDA = None  # prima configurazione, la usa solo StreamDeck.exe (vedi guida.py)
 CODA = []  # comandi per lo schermo chiesti dal menu dell'icona
 COLLEGATO = threading.Event()
@@ -68,6 +69,21 @@ def premi(combinazione):
     time.sleep(0.04)
     for vk in reversed(lista):
         evento(vk, True)
+
+
+def chiudi_doppioni():
+    """Una vecchia finestra del deck terrebbe occupato lo schermo: la chiude."""
+    import psutil
+    io = {os.getpid(), *(p.pid for p in psutil.Process().parents())}
+    for p in psutil.process_iter(["pid", "name", "cmdline"]):
+        riga = p.info["cmdline"] or []
+        if (p.info["pid"] not in io and (p.info["name"] or "").lower() in ("py.exe", "python.exe", "pythonw.exe")
+                and any(os.path.basename(x) == "deck.py" for x in riga)):
+            print("Chiudo un altro stream deck già aperto")
+            try:
+                p.terminate()
+            except psutil.Error:
+                pass
 
 
 def carica():
@@ -378,7 +394,10 @@ def main(args=None):
             time.sleep(0.5)
         print("Fatto." if extra[0] != "CAL" else "Ora tocca le frecce sullo schermo, poi riavvia deck.py.")
         return
-    if os.name != "nt":
+    print(f"Stream deck, versione {VERSIONE}")
+    if os.name == "nt":
+        chiudi_doppioni()
+    else:
         print("Attenzione: tasti e apertura programmi funzionano solo su Windows.")
     musica = Brani(Account(CONFIG.with_name("spotify.json")), Musica(cfg["musica"].get("solo", "spotify")))
     fonti = {"sensori": Sensori(), "musica": musica, "primo": PrimoPiano(cfg["giochi"]),
@@ -401,7 +420,8 @@ def main(args=None):
                     d.passo()
         except (serial.SerialException, OSError) as e:
             if not avvisato:
-                print(f"In attesa dello schermo ({e})")
+                print("Schermo occupato: chiudi gli altri programmi che lo usano" if "PermissionError" in str(e)
+                      else f"In attesa dello schermo ({e})")
                 avvisato = True
             time.sleep(2)
 
