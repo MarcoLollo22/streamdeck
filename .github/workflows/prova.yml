@@ -13,4 +13,3 @@ jobs:
       - name: prova
         run: |
           python prova/g.py
-          cp (Get-Command python).Source prova/x.exe; python prova/gioco.py direct3d11
