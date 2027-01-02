@@ -27,7 +27,7 @@ jobs:
       - name: Compila
         run: |
           python -c "import sys; sys.path.insert(0, 'pc'); import app; app.immagine().save('icona.ico')"
-          pyinstaller --noconfirm --onefile --noconsole --name StreamDeck --icon icona.ico --paths pc --collect-all winrt --hidden-import pystray._win32 --add-data "pc/config.json;." pc/app.py
+          pyinstaller --noconfirm --onefile --noconsole --name StreamDeck --icon icona.ico --paths pc --collect-all winrt --hidden-import pystray._win32 --add-data "pc/config.json;." --add-data "pc/PresentMon.exe;." pc/app.py
       - name: Prova il file compilato
         run: |
           $p = Start-Process dist/StreamDeck.exe --prova -PassThru
@@ -38,7 +38,7 @@ jobs:
         timeout-minutes: 8
         working-directory: pc
         run: |
-          foreach ($i in "namazso.PawnIO", "LibreHardwareMonitor.LibreHardwareMonitor", "Guru3D.RTSS", "Discord.Discord", "Spotify.Spotify", "OBSProject.OBSStudio") { winget show --exact --id $i --accept-source-agreements | Select-Object -First 2 }
+          foreach ($i in "namazso.PawnIO", "LibreHardwareMonitor.LibreHardwareMonitor", "Discord.Discord", "Spotify.Spotify", "OBSProject.OBSStudio") { winget show --exact --id $i --accept-source-agreements | Select-Object -First 2 }
           python -c "import guida, time, urllib.request; print('esito', guida.temperature()); time.sleep(15); print(urllib.request.urlopen('http://127.0.0.1:8085/data.json').read()[:300])"
       - name: Pubblica
         if: github.ref == 'refs/heads/main'

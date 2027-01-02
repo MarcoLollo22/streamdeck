@@ -72,6 +72,30 @@ def temperature():
     return codice == 0
 
 
+PERMESSO_FPS = r'''
+try { Add-LocalGroupMember -SID S-1-5-32-559 -Member '%s' -ErrorAction Stop }
+catch { if ($_.FullyQualifiedErrorId -notlike 'MemberExists*') { exit 1 } }
+exit 0
+'''
+
+
+def fps():
+    """Permette a questo utente di contare i fotogrammi (gruppo Performance Log Users)."""
+    _, sid = powershell("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value")
+    if not sid.startswith("S-1-5-"):
+        return False
+    codice, _ = powershell(PERMESSO_FPS % sid, ammin=True)
+    if codice == 0 and not permesso_fps():
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, "Fatto. Gli FPS compariranno dopo aver riavviato il PC.", "Stream deck", 0x10040)
+    return codice == 0
+
+
+def permesso_fps():
+    """True se il permesso vale gia' in questa sessione di Windows."""
+    return "S-1-5-32-559" in powershell("whoami /groups")[1]
+
+
 def programma(ident):
     def installa():
         con_winget()
@@ -101,7 +125,7 @@ class Guida:
         self.nuova = False  # True quando i pulsanti vanno ridisegnati
         self.voci = [
             ["Temperature", "chart", "#1B4F8A", temperature],
-            ["FPS nei giochi", "game", "#1B4F8A", programma("Guru3D.RTSS")],
+            ["FPS nei giochi", "game", "#1B4F8A", fps],
             ["Meteo", "web", "#1B4F8A", citta(percorso_config)],
             ["Avvio col PC", "start", "#1B4F8A", avvio],
             ["Discord", "chat", "#5865F2", programma("Discord.Discord")],

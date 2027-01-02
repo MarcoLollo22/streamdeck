@@ -100,6 +100,8 @@ def main():
         deck.CONFIG = DATI / "config.json"
         deck.carica()
         immagine()
+        import fps
+        assert fps.PROGRAMMA.exists()
         Path("prova.txt").write_text("ok")
         return
     if getattr(sys, "frozen", False) and Path(sys.executable).resolve().parent != CASA.resolve():

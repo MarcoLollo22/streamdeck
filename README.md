@@ -21,14 +21,12 @@ Tocca solo quello che ti interessa. Il pulsante diventa giallo mentre lavora, ve
 | Pulsante | Cosa fa |
 |---|---|
 | **Temperature** | Installa LibreHardwareMonitor e il driver PawnIO, che leggono la temperatura del processore, e li fa partire con Windows |
-| **FPS nei giochi** | Installa RivaTuner Statistics Server. Aprilo dal menu Start prima di giocare |
+| **FPS nei giochi** | Chiede a Windows il permesso di contare i fotogrammi. Dopo **riavvia il PC** |
 | **Meteo** | Ti chiede la città, sullo schermo del PC |
 | **Avvio col PC** | Fa partire lo stream deck insieme a Windows |
 | **Discord, Spotify, OBS Studio** | Installa il programma |
 
 Quando hai fatto, tocca **Ho finito**.
-
-> **FPS e giochi online:** alcuni giochi con anticheat non accettano RivaTuner. Se un gioco non parte, chiudilo: il resto funziona lo stesso.
 
 ## Come si usa
 
@@ -67,4 +65,4 @@ Dal menu dell'icona usa **Calibra il tocco** o **Gira lo schermo**.
 Apri il Microsoft Store, aggiorna **Programma di installazione app** e riprova.
 
 ## Per chi vuole metterci le mani
-Il programma del PC è in `pc`, quello dello schermo in `firmware`. A ogni modifica GitHub ricompila `StreamDeck.exe` da solo. I caratteri sono Saira Condensed, licenza SIL OFL.
+Il programma del PC è in `pc`, quello dello schermo in `firmware`. A ogni modifica GitHub ricompila `StreamDeck.exe` da solo. I caratteri sono Saira Condensed, licenza SIL OFL. Gli FPS si leggono con PresentMon di Intel, licenza MIT.
