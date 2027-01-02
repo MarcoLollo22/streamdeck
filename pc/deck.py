@@ -29,7 +29,7 @@ from sensori import Sensori
 from spotify import Account, Brani
 
 CONFIG = Path(__file__).with_name("config.json")
-VERSIONE = "8 (31 dicembre)"
+VERSIONE = "9 (2 gennaio)"
 GUIDA = None  # prima configurazione, la usa solo StreamDeck.exe (vedi guida.py)
 CODA = []  # comandi per lo schermo chiesti dal menu dell'icona
 COLLEGATO = threading.Event()

@@ -18,6 +18,8 @@ import urllib.request
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
+from fps import Fps
+
 WIN = os.name == "nt"
 
 
@@ -275,9 +277,36 @@ def fps_da_rtss(mem, pid, adesso):
     return None
 
 
+# a schermo intero ma non sono giochi
+NON_GIOCHI = {"explorer.exe", "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "opera_gx.exe", "brave.exe", "vivaldi.exe",
+              "vlc.exe", "mpc-hc64.exe", "mpv.exe", "spotify.exe", "discord.exe", "obs64.exe", "code.exe", "powerpnt.exe",
+              "python.exe", "pythonw.exe", "py.exe", "cmd.exe", "powershell.exe", "windowsterminal.exe", "streamdeck.exe",
+              "applicationframehost.exe", "lockapp.exe", "logonui.exe", "searchhost.exe", "shellexperiencehost.exe",
+              "startmenuexperiencehost.exe", "snippingtool.exe", "screenclippinghost.exe", "textinputhost.exe", "mstsc.exe",
+              "teams.exe", "ms-teams.exe", "zoom.exe", "acrord32.exe", "acrobat.exe", "photos.exe", "steam.exe",
+              "steamwebhelper.exe", "epicgameslauncher.exe", "wallpaper32.exe", "wallpaper64.exe"}
+
+
+def schermo_intero(u, w):
+    """La finestra copre tutto il monitor, barra delle applicazioni compresa."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Info(ctypes.Structure):
+        _fields_ = [("n", wintypes.DWORD), ("tutto", wintypes.RECT), ("libero", wintypes.RECT), ("f", wintypes.DWORD)]
+    r, i = wintypes.RECT(), Info(n=ctypes.sizeof(Info))
+    u.MonitorFromWindow.restype = wintypes.HMONITOR
+    m = u.MonitorFromWindow(wintypes.HWND(w), 2)
+    if not u.GetWindowRect(wintypes.HWND(w), ctypes.byref(r)) or not u.GetMonitorInfoW(wintypes.HMONITOR(m), ctypes.byref(i)):
+        return False
+    t = i.tutto
+    return r.left <= t.left and r.top <= t.top and r.right >= t.right and r.bottom >= t.bottom
+
+
 class PrimoPiano(Fonte):
     def __init__(self, giochi):
         super().__init__()
+        self.contatore, self.pieno = Fps(), 0
         self.giochi = giochi
         self.programma, self.gioco, self.pid, self.inattivo = "", "", 0, 0.0
         self.fps, self.storia, self.inizio = -1, deque(maxlen=60), 0.0
@@ -305,7 +334,10 @@ class PrimoPiano(Fonte):
             percorso = ""
         if percorso:
             self.programma = os.path.basename(percorso)
-        if percorso and e_gioco(percorso, self.giochi):
+        nome = os.path.basename(percorso).lower()
+        intero = bool(percorso) and nome not in NON_GIOCHI and schermo_intero(u, w)
+        self.pieno = self.pieno + 1 if intero else 0  # qualche secondo di fila, per non scambiare un video per un gioco
+        if percorso and (e_gioco(percorso, self.giochi) or self.pieno >= 4):
             if pid.value != self.pid:
                 titolo = ctypes.create_unicode_buffer(200)
                 u.GetWindowTextW(wintypes.HWND(w), titolo, 200)
@@ -314,8 +346,12 @@ class PrimoPiano(Fonte):
                 self.gioco = titolo.value or os.path.splitext(self.programma)[0]
         elif self.pid and not psutil.pid_exists(self.pid):
             self.pid, self.gioco, self.fps = 0, "", -1
+            self.contatore.segui(0)
         if self.pid:
-            f = self.leggi_fps(ctypes, wintypes, k)
+            self.contatore.segui(self.pid)
+            f = self.contatore.valore()
+            if f is None:  # se e' aperto RivaTuner, va bene anche lui
+                f = self.leggi_fps(ctypes, wintypes, k)
             self.fps = -1 if f is None else f
             if f is not None:
                 self.storia.append(f)

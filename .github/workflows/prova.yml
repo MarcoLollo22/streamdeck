@@ -1,0 +1,23 @@
+name: prova fps
+on: {push: {branches: [prova-musica]}}
+jobs:
+  p:
+    runs-on: windows-latest
+    env: {PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q psutil pygame-ce pyserial paho-mqtt pillow
+      - name: prova
+        run: |
+          python prova/a.py gioco
+          $pw = "Pr0va!" + [guid]::NewGuid().ToString("N").Substring(0,12); $s = ConvertTo-SecureString $pw -AsPlainText -Force
+          New-LocalUser marcoprova -Password $s | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member marcoprova
+          icacls . /grant "marcoprova:(OI)(CI)F" /T /Q | Out-Null
+          $c = New-Object pscredential ".\marcoprova", $s; $py = (Get-Command python).Source; $sid = (Get-LocalUser marcoprova).SID.Value
+          Start-Process $py "prova/a.py utente" -Credential $c -WorkingDirectory $pwd -Wait -RedirectStandardOutput o1.txt -RedirectStandardError e1.txt
+          "--- senza permesso"; Get-Content o1.txt, e1.txt
+          python -c "import sys; sys.path.insert(0,'pc'); import guida; print('permesso dato', [guida.powershell(guida.PERMESSO_FPS % '$sid') for _ in range(2)])"
+          Start-Process $py "prova/a.py utente" -Credential $c -WorkingDirectory $pwd -Wait -RedirectStandardOutput o2.txt -RedirectStandardError e2.txt
+          "--- con permesso"; Get-Content o2.txt, e2.txt
