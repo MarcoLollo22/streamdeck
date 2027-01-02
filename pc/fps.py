@@ -52,7 +52,7 @@ class Fps:
     def conta(self, pid):
         try:
             p = self.processo = subprocess.Popen(
-                [str(PROGRAMMA), "--process_id", str(pid), "--output_stdout", "--no_console_stats", "--no_track_input",
+                [str(PROGRAMMA), "--process_id", str(pid), "--output_stdout", "--v1_metrics", "--no_console_stats", "--no_track_input",
                  "--no_track_gpu", "--no_track_display", "--session_name", "StreamDeckFPS", "--stop_existing_session",
                  "--terminate_on_proc_exit"],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, errors="replace",
@@ -68,7 +68,7 @@ class Fps:
             if self.pid != pid:
                 break
             try:
-                self.tempi.append((float(r["TimeInMs"]), r["SwapChainAddress"]))
+                self.tempi.append((float(r["TimeInSeconds"]) * 1000, r["SwapChainAddress"]))
                 self.visto = time.monotonic()
             except (KeyError, TypeError, ValueError):
                 pass
@@ -87,5 +87,5 @@ class Fps:
             return None
         ultimi = [x for x in t if x[0] > t[-1][0] - 1000]
         catena = Counter(c for _, c in ultimi).most_common(1)[0][0]  # un gioco puo' disegnare in piu' finestre
-        istanti = sorted(x for x, c in ultimi if c == catena)
+        istanti = sorted({x for x, c in ultimi if c == catena})
         return round((len(istanti) - 1) * 1000 / (istanti[-1] - istanti[0])) if istanti[-1] > istanti[0] else None

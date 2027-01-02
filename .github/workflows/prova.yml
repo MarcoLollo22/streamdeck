@@ -12,4 +12,4 @@ jobs:
       - run: pip install -q psutil pygame-ce pyserial paho-mqtt pillow
       - name: prova
         run: |
-          python prova/g.py
+          python prova/a.py
