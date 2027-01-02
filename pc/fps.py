@@ -4,6 +4,7 @@ Serve che l'utente sia nel gruppo di Windows "Performance Log Users" (ci pensa
 guida.fps). PresentMon.exe 2.3.1 viene da github.com/GameTechDev/PresentMon.
 """
 import csv
+import struct
 import subprocess
 import sys
 import threading
@@ -13,6 +14,20 @@ from pathlib import Path
 
 PROGRAMMA = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "PresentMon.exe"
 NASCOSTA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def lega(processo):
+    """Windows chiudera' il processo insieme al deck, comunque si chiuda."""
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.windll.kernel32
+    k.CreateJobObjectW.restype = wintypes.HANDLE
+    lavoro = k.CreateJobObjectW(None, None)
+    limiti = bytearray(144)
+    struct.pack_into("<I", limiti, 16, 0x2000)  # KILL_ON_JOB_CLOSE
+    k.SetInformationJobObject(wintypes.HANDLE(lavoro), 9, (ctypes.c_char * 144).from_buffer(limiti), 144)
+    k.AssignProcessToJobObject(wintypes.HANDLE(lavoro), wintypes.HANDLE(int(processo._handle)))
+    return lavoro
 
 
 class Fps:
@@ -27,6 +42,9 @@ class Fps:
         self.tempi.clear()
         if self.processo and self.processo.poll() is None:
             self.processo.kill()
+            if not pid:  # chiude anche la raccolta di Windows
+                subprocess.Popen([str(PROGRAMMA), "--terminate_existing_session", "--session_name", "StreamDeckFPS"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NASCOSTA)
         self.processo = None
         if pid and PROGRAMMA.exists():
             threading.Thread(target=self.conta, args=(pid,), daemon=True).start()
@@ -42,6 +60,10 @@ class Fps:
         except OSError as e:
             self.avvisa(f"FPS: PresentMon non parte ({e})")
             return
+        try:
+            lega(p)
+        except (AttributeError, OSError) as e:
+            print(f"FPS: {e}")
         for r in csv.DictReader(p.stdout):
             if self.pid != pid:
                 break
@@ -61,11 +83,9 @@ class Fps:
     def valore(self):
         """Fotogrammi nell'ultimo secondo, None se non si sa."""
         t = list(self.tempi)
-        if len(t) < 2 or time.monotonic() - self.visto > 4:
+        if not t or time.monotonic() - self.visto > 4 or t[-1][0] - t[0][0] < 1000:
             return None
-        fine = t[-1][0]
-        ultimi = [x for x in t if x[0] > fine - 1000]
-        durata = min(1000.0, fine - t[0][0])
-        if durata < 300:
-            return None
-        return round(max(Counter(c for _, c in ultimi).values()) * 1000 / durata)
+        ultimi = [x for x in t if x[0] > t[-1][0] - 1000]
+        catena = Counter(c for _, c in ultimi).most_common(1)[0][0]  # un gioco puo' disegnare in piu' finestre
+        istanti = sorted(x for x, c in ultimi if c == catena)
+        return round((len(istanti) - 1) * 1000 / (istanti[-1] - istanti[0])) if istanti[-1] > istanti[0] else None

@@ -4,6 +4,7 @@ jobs:
   p:
     runs-on: windows-latest
     env: {PYTHONUTF8: "1"}
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,8 +17,10 @@ jobs:
           New-LocalUser marcoprova -Password $s | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member marcoprova
           icacls . /grant "marcoprova:(OI)(CI)F" /T /Q | Out-Null
           $c = New-Object pscredential ".\marcoprova", $s; $py = (Get-Command python).Source; $sid = (Get-LocalUser marcoprova).SID.Value
-          Start-Process $py "prova/a.py utente" -Credential $c -WorkingDirectory $pwd -Wait -RedirectStandardOutput o1.txt -RedirectStandardError e1.txt
-          "--- senza permesso"; Get-Content o1.txt, e1.txt
+          $q = Start-Process -PassThru $py "prova/a.py utente" -Credential $c -WorkingDirectory $pwd -RedirectStandardOutput o1.txt -RedirectStandardError e1.txt
+          $q.WaitForExit(60000); "--- senza permesso"; Get-Content o1.txt, e1.txt
           python -c "import sys; sys.path.insert(0,'pc'); import guida; print('permesso dato', [guida.powershell(guida.PERMESSO_FPS % '$sid') for _ in range(2)])"
-          Start-Process $py "prova/a.py utente" -Credential $c -WorkingDirectory $pwd -Wait -RedirectStandardOutput o2.txt -RedirectStandardError e2.txt
-          "--- con permesso"; Get-Content o2.txt, e2.txt
+          $q = Start-Process -PassThru $py "prova/a.py utente" -Credential $c -WorkingDirectory $pwd -RedirectStandardOutput o2.txt -RedirectStandardError e2.txt
+          $q.WaitForExit(60000); Start-Sleep 2; "--- con permesso"; Get-Content o2.txt, e2.txt
+          "presentmon rimasti: " + @(Get-Process PresentMon -ErrorAction SilentlyContinue).Count
+          Get-Process Gioco, PresentMon -ErrorAction SilentlyContinue | Stop-Process -Force
